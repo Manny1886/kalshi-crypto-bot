@@ -1,31 +1,44 @@
-# Draft Render Blueprint for kalshi-bot (DO NOT DEPLOY until Manny approves & backtests pass)
+# Render Blueprint for kalshi-paper-bot (PAPER trading only; LIVE_TRADING stays false).
+# One-click deploy: https://dashboard.render.com/blueprint/new?repo=https://github.com/Manny1886/kalshi-crypto-bot
 services:
   - type: web
-    name: kalshi-crypto-bot
+    name: kalshi-paper-bot
     runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    branch: main
     plan: starter
     region: ohio
     healthCheckPath: /healthz
+    autoDeployTrigger: "off"
     envVars:
       - key: LIVE_TRADING
         value: "false"
       - key: KALSHI_ENV
         value: "prod"
-      - key: STARTING_CAPITAL
-        value: "210.0"
-      - key: MAX_DOLLARS_PER_MARKET
-        value: "15.0"
-      - key: MAX_OPEN_EXPOSURE_DOLLARS
-        value: "63.0"
-      - key: DAILY_LOSS_LIMIT_DOLLARS
-        value: "25.0"
+      - key: STRATEGY_RESEARCH_FAV_ENABLED
+        value: "true"
       - key: STRATEGY_FAVORITES_ENABLED
         value: "false"
       - key: STRATEGY_LAG_ENABLED
         value: "false"
-      - key: KALSHI_API_KEY_ID
-        sync: false
-      - key: KALSHI_PRIVATE_KEY_PATH
-        value: "/etc/secrets/kalshi_private_key.pem"
-      - key: API_PORT
-        value: "8080"
+      - key: DISCOVERY_FIFTEEN_MIN_ONLY
+        value: "true"
+      - key: MAX_TRACKED_MARKETS
+        value: "60"
+      - key: DISCOVERY_REFRESH_SECONDS
+        value: "60"
+      - key: ORDERBOOK_POLL_SECONDS
+        value: "2.0"
+      - key: STARTING_CAPITAL
+        value: "210"
+      - key: MAX_DOLLARS_PER_MARKET
+        value: "15"
+      - key: MAX_OPEN_EXPOSURE_DOLLARS
+        value: "63"
+      - key: DAILY_LOSS_LIMIT_DOLLARS
+        value: "25"
+      - key: API_HOST
+        value: "0.0.0.0"
+      - key: SQLITE_DB_PATH
+        value: "/tmp/paper_live.db"
