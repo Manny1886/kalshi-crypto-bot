@@ -116,7 +116,7 @@ class CryptoMarketDiscovery:
         rest_client: KalshiRestClient,
         *,
         max_tracked_markets: int = 60,
-        concurrency: int = 8,
+        concurrency: int = 3,
         fifteen_min_only: bool = False,
     ) -> None:
         self.rest = rest_client
@@ -125,6 +125,9 @@ class CryptoMarketDiscovery:
         self._sem = asyncio.Semaphore(concurrency)
         self.series: dict[str, SeriesInfo] = {}
         self.markets: dict[str, Market] = {}
+        # last successful open-market list per series, reused if a refresh is rate-limited
+        self._series_cache: dict[str, list[Market]] = {}
+        self.rate_limited_series_last_refresh: list[str] = []
         self.last_refresh_at: float = 0.0
 
     async def refresh_series(self) -> list[SeriesInfo]:
@@ -146,22 +149,23 @@ class CryptoMarketDiscovery:
         self.series = parsed
         return list(parsed.values())
 
-    async def _fetch_series_open_markets(self, series: SeriesInfo) -> list[Market]:
+    async def _fetch_series_open_markets(self, series: SeriesInfo) -> tuple[list[Market], bool]:
+        """Return (open markets, ok). ok=False means the fetch failed (e.g. 429 after retries)."""
         async with self._sem:
             try:
                 raw_markets, _ = await self.rest.get_markets(
                     series_ticker=series.ticker, status="open", limit=50
                 )
             except Exception as exc:
-                logger.debug("Discovery skipped %s: %s", series.ticker, exc)
-                return []
+                logger.warning("Discovery fetch failed for %s: %s", series.ticker, exc)
+                return [], False
         out: list[Market] = []
         now = datetime.now(timezone.utc)
         for rm in raw_markets:
             m = parse_market(rm, series)
             if m and m.seconds_to_close(now) > 0:
                 out.append(m)
-        return out
+        return out, True
 
     async def refresh_markets(self) -> dict[str, Market]:
         if not self.series:
@@ -189,8 +193,19 @@ class CryptoMarketDiscovery:
         batches = await asyncio.gather(*(self._fetch_series_open_markets(s) for s in target_series))
 
         all_open: list[Market] = []
-        for b in batches:
-            all_open.extend(b)
+        failed: list[str] = []
+        now = datetime.now(timezone.utc)
+        for s, (b, ok) in zip(target_series, batches):
+            if ok:
+                self._series_cache[s.ticker] = b
+                all_open.extend(b)
+            else:
+                # keep the last known markets for this series instead of dropping them
+                failed.append(s.ticker)
+                all_open.extend(m for m in self._series_cache.get(s.ticker, []) if m.seconds_to_close(now) > 0)
+        self.rate_limited_series_last_refresh = failed
+        if failed:
+            logger.warning("Discovery: %d series failed this refresh, kept cached markets: %s", len(failed), failed)
 
         # Prioritize 15-min markets first, then highest volume / nearest close
         def _rank(m: Market) -> tuple[int, float, float]:
