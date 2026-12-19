@@ -1,0 +1,13 @@
+.venv/
+data/*.db
+data/*.db-*
+data/*.log
+data/*.pid
+data/*.json
+src.bak-*/
+tests.bak-*/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+*.egg-info/

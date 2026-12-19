@@ -1,0 +1,31 @@
+# Draft Render Blueprint for kalshi-bot (DO NOT DEPLOY until Manny approves & backtests pass)
+services:
+  - type: web
+    name: kalshi-crypto-bot
+    runtime: docker
+    plan: starter
+    region: ohio
+    healthCheckPath: /healthz
+    envVars:
+      - key: LIVE_TRADING
+        value: "false"
+      - key: KALSHI_ENV
+        value: "prod"
+      - key: STARTING_CAPITAL
+        value: "210.0"
+      - key: MAX_DOLLARS_PER_MARKET
+        value: "15.0"
+      - key: MAX_OPEN_EXPOSURE_DOLLARS
+        value: "63.0"
+      - key: DAILY_LOSS_LIMIT_DOLLARS
+        value: "25.0"
+      - key: STRATEGY_FAVORITES_ENABLED
+        value: "false"
+      - key: STRATEGY_LAG_ENABLED
+        value: "false"
+      - key: KALSHI_API_KEY_ID
+        sync: false
+      - key: KALSHI_PRIVATE_KEY_PATH
+        value: "/etc/secrets/kalshi_private_key.pem"
+      - key: API_PORT
+        value: "8080"

@@ -1,0 +1,8 @@
+.venv/
+.git/
+data/
+src.bak-*/
+tests.bak-*/
+**/__pycache__/
+.pytest_cache/
+.env
